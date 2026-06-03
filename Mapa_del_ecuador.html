@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mapa Demográfico Interactivo - Ecuador</title>
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        body { margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f7f6; }
+        #map { width: 100vw; height: 100vh; z-index: 1; }
+        
+        /* Panel de información flotante */
+        .info-panel {
+            position: absolute;
+            bottom: 30px;
+            left: 30px;
+            background: rgba(255, 255, 255, 0.95);
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.2);
+            z-index: 1000;
+            width: 320px;
+            backdrop-filter: blur(10px);
+            border: 1px solid #e0e0e0;
+        }
+        .info-panel h1 { font-size: 20px; margin-top: 0; color: #1b361b; margin-bottom: 10px; line-height: 1.2;}
+        .info-panel p { font-size: 14px; color: #4a5568; line-height: 1.5; margin-bottom: 15px;}
+        
+        /* Estilos del popup del mapa */
+        .leaflet-popup-content-wrapper {
+            background: rgba(255, 255, 255, 0.98);
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+        .custom-popup h3 { margin: 0 0 8px 0; color: #2c3e50; font-size: 18px; border-bottom: 2px solid #edf2f7; padding-bottom: 8px;}
+        .custom-popup ul { margin: 8px 0 0 0; padding-left: 22px; font-size: 14px; color: #2d3748; }
+        .custom-popup li { margin-bottom: 5px; }
+        
+        /* Badges de colores por región */
+        .region-badge { 
+            display: inline-block; 
+            padding: 4px 10px; 
+            border-radius: 20px; 
+            font-size: 12px; 
+            font-weight: bold; 
+            color: white; 
+            margin-bottom: 10px; 
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .bg-costa { background-color: #0284c7; } /* Azul mar */
+        .bg-sierra { background-color: #b45309; } /* Cafe andino */
+        .bg-amazonia { background-color: #15803d; } /* Verde selva */
+        
+        /* Título superior */
+        .top-title {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 1000;
+            background: #1b361b;
+            color: white;
+            padding: 10px 30px;
+            border-radius: 30px;
+            font-size: 18px;
+            font-weight: bold;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="top-title">🗺️ Mapa Interactivo de Nacionalidades y Pueblos Indígenas</div>
+
+    <div id="map"></div>
+    
+    <div class="info-panel">
+        <h1>Demografía Indígena del Ecuador</h1>
+        <p>🗺️ <strong>Interactivo:</strong> Navega por el mapa, haz zoom y <strong>haz clic en los círculos de colores</strong> para descubrir qué pueblos y nacionalidades habitan en cada provincia.</p>
+        <hr style="border: 0; height: 1px; background: #e2e8f0; margin: 15px 0;">
+        <p style="margin-bottom: 8px; font-weight: bold; color:#2d3748;">Leyenda (Regiones):</p>
+        <div style="margin-bottom: 8px;"><span class="region-badge bg-costa">🌊 Región Costa</span></div>
+        <div style="margin-bottom: 8px;"><span class="region-badge bg-sierra">⛰️ Región Sierra</span></div>
+        <div><span class="region-badge bg-amazonia">🌿 Región Amazónica</span></div>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        // Inicializar el mapa centrado en Ecuador
+        var map = L.map('map', {zoomControl: false}).setView([-1.5, -78.5], 7);
+        
+        // Mover el control de zoom a la derecha superior
+        L.control.zoom({ position: 'topright' }).addTo(map);
+
+        // Añadir capa base de mapa (Estilo claro/limpio)
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+            attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+            subdomains: 'abcd',
+            maxZoom: 19
+        }).addTo(map);
+
+        // Base de datos demográfica (Coordenadas aproximadas por provincia para marcadores)
+        var demographyData = [
+            { prov: "Esmeraldas", lat: 0.95, lon: -79.65, region: "Costa", class: "bg-costa", pueblos: ["Nacionalidad Awá", "Nacionalidad Chachi", "Nacionalidad Épera"] },
+            { prov: "Santo Domingo", lat: -0.25, lon: -79.16, region: "Costa", class: "bg-costa", pueblos: ["Nacionalidad Tsáchila"] },
+            { prov: "Guayas y Santa Elena", lat: -2.2, lon: -80.0, region: "Costa", class: "bg-costa", pueblos: ["Pueblo Huancavilca", "Pueblo Manteño", "Pueblo Punáes"] },
+            
+            { prov: "Imbabura", lat: 0.35, lon: -78.11, region: "Sierra", class: "bg-sierra", pueblos: ["Pueblo Karanki", "Pueblo Natabuela", "Pueblo Otavalo"] },
+            { prov: "Pichincha", lat: -0.25, lon: -78.5, region: "Sierra", class: "bg-sierra", pueblos: ["Pueblo Kayambi", "Pueblo Kitu Kara"] },
+            { prov: "Cotopaxi", lat: -0.93, lon: -78.61, region: "Sierra", class: "bg-sierra", pueblos: ["Pueblo Panzaleo"] },
+            { prov: "Tungurahua", lat: -1.25, lon: -78.62, region: "Sierra", class: "bg-sierra", pueblos: ["Pueblo Chibuleo", "Pueblo Salasaka", "Pueblo Kisapincha"] },
+            { prov: "Bolívar", lat: -1.6, lon: -79.0, region: "Sierra", class: "bg-sierra", pueblos: ["Pueblo Waranka"] },
+            { prov: "Chimborazo", lat: -1.66, lon: -78.65, region: "Sierra", class: "bg-sierra", pueblos: ["Pueblo Puruhá"] },
+            { prov: "Cañar y Azuay", lat: -2.74, lon: -78.84, region: "Sierra", class: "bg-sierra", pueblos: ["Pueblo Kañari"] },
+            { prov: "Loja", lat: -4.0, lon: -79.2, region: "Sierra", class: "bg-sierra", pueblos: ["Pueblo Saraguro"] },
+            
+            { prov: "Sucumbíos", lat: -0.1, lon: -76.8, region: "Amazonía", class: "bg-amazonia", pueblos: ["Nacionalidad A'i Cofán", "Nacionalidad Secoya (Siekopai)", "Nacionalidad Siona"] },
+            { prov: "Orellana", lat: -0.9, lon: -76.8, region: "Amazonía", class: "bg-amazonia", pueblos: ["Nacionalidad Waorani", "Kichwa de la Amazonía"] },
+            { prov: "Pastaza", lat: -1.8, lon: -77.0, region: "Amazonía", class: "bg-amazonia", pueblos: ["Nacionalidad Achuar", "Nacionalidad Andoa", "Nacionalidad Shiwiar", "Nacionalidad Sapara", "Kichwa de la Amazonía"] },
+            { prov: "Morona Santiago", lat: -2.3, lon: -78.1, region: "Amazonía", class: "bg-amazonia", pueblos: ["Nacionalidad Shuar", "Nacionalidad Achuar"] },
+            { prov: "Zamora Chinchipe", lat: -4.0, lon: -78.9, region: "Amazonía", class: "bg-amazonia", pueblos: ["Nacionalidad Shuar", "Pueblo Saraguro"] }
+        ];
+
+        function getIconColor(region) {
+            if(region === 'Costa') return '#0284c7';
+            if(region === 'Sierra') return '#b45309';
+            return '#15803d';
+        }
+
+        demographyData.forEach(function(item) {
+            // Marcador circular dinámico
+            var marker = L.circleMarker([item.lat, item.lon], {
+                radius: 12,
+                fillColor: getIconColor(item.region),
+                color: "#ffffff",
+                weight: 3,
+                opacity: 1,
+                fillOpacity: 0.85
+            }).addTo(map);
+
+            var listHtml = item.pueblos.map(p => '<li>' + p + '</li>').join('');
+            
+            // Contenido HTML del PopUp
+            var popupContent = `
+                <div class="custom-popup">
+                    <h3>📍 Prov. ${item.prov}</h3>
+                    <span class="region-badge ${item.class}">${item.region}</span>
+                    <p style="margin: 8px 0 2px 0; font-size: 13px; color: #718096;"><strong>Habitada por:</strong></p>
+                    <ul>${listHtml}</ul>
+                </div>
+            `;
+
+            marker.bindPopup(popupContent, {minWidth: 220});
+            
+            // Interactividad: Que el punto resalte al pasar el mouse
+            marker.on('mouseover', function (e) {
+                this.setStyle({ radius: 15, fillOpacity: 1 });
+            });
+            marker.on('mouseout', function (e) {
+                this.setStyle({ radius: 12, fillOpacity: 0.85 });
+            });
+        });
+
+    </script>
+</body>
+</html>
